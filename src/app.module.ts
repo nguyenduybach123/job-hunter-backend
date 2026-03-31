@@ -4,7 +4,9 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { EmailModule } from './email/email.module';
 import { PrismaModule } from './prisma/prisma.module';
+
 import { PostsModule } from './posts/posts.module';
+import { AgentsModule } from './agents/agents.module';
 
 @Module({
   imports: [
@@ -15,6 +17,7 @@ import { PostsModule } from './posts/posts.module';
     PrismaModule,
     EmailModule,
     PostsModule,
+    AgentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
