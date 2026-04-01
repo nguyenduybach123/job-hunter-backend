@@ -1,0 +1,140 @@
+### Test MCP Agent Endpoints
+
+# Configuration
+@baseUrl = http://localhost:3000
+@contentType = application/json
+
+### 1. Health Check (verify server is running)
+GET {{baseUrl}}
+
+###
+
+### 2. Get all posts (verify data exists)
+GET {{baseUrl}}/posts?page=1&limit=10
+
+###
+
+### 3. Test Tool: Get Latest Posts
+POST {{baseUrl}}/agents/tools/execute
+Content-Type: {{contentType}}
+
+{
+  "toolName": "getLatestPosts",
+  "args": {
+    "page": 1,
+    "limit": 10,
+    "unprocessedOnly": true
+  }
+}
+
+###
+
+### 4. Test Tool: Analyze Job Post (replace with real post ID)
+POST {{baseUrl}}/agents/tools/execute
+Content-Type: {{contentType}}
+
+{
+  "toolName": "analyzeJobPost",
+  "args": {
+    "postId": "your-post-uuid-here",
+    "targetKeywords": ["Node.js", "NestJS", "React", "TypeScript"],
+    "minMatchCount": 1
+  }
+}
+
+###
+
+### 5. Test Tool: Generate Cover Letter (replace with real post ID)
+POST {{baseUrl}}/agents/tools/execute
+Content-Type: {{contentType}}
+
+{
+  "toolName": "generateCoverLetter",
+  "args": {
+    "postId": "your-post-uuid-here",
+    "postContent": "We are looking for a Senior Backend Developer with NestJS and TypeScript experience.",
+    "applicantName": "John Doe",
+    "applicantSkills": ["NestJS", "TypeScript", "PostgreSQL", "Docker"],
+    "tone": "formal"
+  }
+}
+
+###
+
+### 6. Test Tool: Mark Post Processed (replace with real post ID)
+POST {{baseUrl}}/agents/tools/execute
+Content-Type: {{contentType}}
+
+{
+  "toolName": "markPostProcessed",
+  "args": {
+    "postId": "your-post-uuid-here",
+    "wasJobPost": true,
+    "wasApplied": false
+  }
+}
+
+###
+
+### 7. Process Job Hunting (DRY RUN - no actual emails sent)
+POST {{baseUrl}}/agents/process
+Content-Type: {{contentType}}
+
+{
+  "keywords": ["Node.js", "NestJS", "React", "TypeScript", "DevOps"],
+  "limit": 50,
+  "dryRun": true
+}
+
+###
+
+### 8. Process Job Hunting (PRODUCTION - will send actual emails!)
+POST {{baseUrl}}/agents/process
+Content-Type: {{contentType}}
+
+{
+  "keywords": ["Node.js", "NestJS", "React", "TypeScript"],
+  "limit": 20,
+  "dryRun": false
+}
+
+###
+
+### 9. Create Sample Posts for Testing
+POST {{baseUrl}}/posts/batch
+Content-Type: {{contentType}}
+
+{
+  "posts": [
+    {
+      "content": "We are hiring! Looking for a Senior NestJS Developer with 3+ years experience. Must know TypeScript, PostgreSQL, and Docker. Email: jobs@techcorp.com",
+      "link": "https://facebook.com/job/001",
+      "author": "Tech Corp",
+      "email": "jobs@techcorp.com",
+      "keywords": ["NestJS", "TypeScript", "PostgreSQL"],
+      "isJob": true
+    },
+    {
+      "content": "React Developer Needed! Join our team. Strong JavaScript and React skills required. Contact: hiring@startup.io",
+      "link": "https://facebook.com/job/002",
+      "author": "Startup Inc",
+      "email": "hiring@startup.io",
+      "keywords": ["React", "JavaScript"],
+      "isJob": true
+    },
+    {
+      "content": "Check out my new blog post about web development!",
+      "link": "https://facebook.com/post/003",
+      "author": "Random User",
+      "keywords": [],
+      "isJob": false
+    }
+  ]
+}
+
+###
+
+### 10. Check Processed Posts
+GET {{baseUrl}}/posts?page=1&limit=20
+
+###
