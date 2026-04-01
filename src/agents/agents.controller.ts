@@ -1,10 +1,13 @@
 import { Controller, Post, Body, HttpCode, HttpStatus, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AgentsService } from './agents.service';
+import { AutonomousAgentService } from './agents.service.autonomous';
 import {
   ProcessJobHuntingDto,
   ProcessJobHuntingResponseDto,
   ExecuteToolDto,
+  AutonomousAgentRequestDto,
+  AutonomousAgentResponseDto,
 } from './dto/process-job-hunting.dto';
 
 /**
@@ -15,7 +18,10 @@ import {
 export class AgentsController {
   private readonly logger = new Logger(AgentsController.name);
 
-  constructor(private readonly agentsService: AgentsService) {}
+  constructor(
+    private readonly agentsService: AgentsService,
+    private readonly autonomousAgentService: AutonomousAgentService,
+  ) {}
 
   /**
    * Main endpoint: Trigger automated job hunting process
@@ -92,5 +98,41 @@ export class AgentsController {
       toolName: dto.toolName,
       result,
     };
+  }
+
+  /**
+   * 🚀 NEW: Autonomous Agent Endpoint
+   * LLM orchestrates entire workflow - no hard-coded logic
+   * Supports multiple LLM providers: OpenAI (GPT-4) and Google (Gemini)
+   */
+  @Post('autonomous')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: '🚀 Autonomous AI Agent (Multi-LLM Orchestrator)',
+    description: 'Send a natural language request. Choose between GPT-4 or Gemini. The LLM autonomously decides which tools to call and in what order to complete the task.',
+  })
+  @ApiBody({ type: AutonomousAgentRequestDto })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Agent completed task',
+    type: AutonomousAgentResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.INTERNAL_SERVER_ERROR,
+    description: 'Agent failed to complete task',
+  })
+  async processAutonomous(
+    @Body() dto: AutonomousAgentRequestDto,
+  ): Promise<AutonomousAgentResponseDto> {
+    const modelInfo = dto.model ? `using ${dto.model}` : 'using default (gpt-4o)';
+    this.logger.log(`POST /agents/autonomous called with request: "${dto.request}" ${modelInfo}`);
+
+    const result = await this.autonomousAgentService.processRequest(dto.request, dto.model);
+
+    this.logger.log(
+      `Autonomous agent completed: ${result.provider}/${result.modelUsed}, ${result.iterations} iterations, ${result.toolCallsHistory.length} tool calls`,
+    );
+
+    return result;
   }
 }

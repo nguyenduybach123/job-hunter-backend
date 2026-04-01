@@ -1,0 +1,455 @@
+### 🚀 Test Autonomous AI Agent (Multi-LLM Orchestrator)
+### Supports: GPT-4 (OpenAI), Gemini (Google), Groq (Llama 3.3)
+### LLM autonomously decides which tools to call and in what order
+
+# Configuration
+@baseUrl = http://localhost:3000
+@contentType = application/json
+
+###############################################################################
+### Example 1: Simple Request - Default Model (GPT-4o)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Scan all unprocessed posts and tell me how many are job opportunities related to Node.js or React"
+}
+
+# Expected behavior:
+# 1. Uses default model: gpt-4o
+# 2. GPT-4 calls getLatestPosts(unprocessedOnly=true)
+# 3. GPT-4 calls analyzeJobPost() for each post with keywords ["Node.js", "React"]
+# 4. GPT-4 marks analyzed posts as processed
+# 5. GPT-4 returns summary: "Found 12 job posts related to Node.js/React out of 50 posts"
+
+###
+
+###############################################################################
+### Example 2: Using Gemini 1.5 Pro
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "How many posts mention TypeScript?",
+  "model": "gemini-1.5-pro-latest"
+}
+
+# Expected behavior:
+# 1. Uses Gemini 1.5 Pro (Google)
+# 2. Gemini calls getLatestPosts(keyword="TypeScript")
+# 3. Returns count
+
+###
+
+###############################################################################
+### Example 3: Using Gemini Flash (Faster, Cheaper)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find all React jobs",
+  "model": "gemini-1.5-flash-latest"
+}
+
+# Expected behavior:
+# 1. Uses Gemini 1.5 Flash (faster & cheaper than Pro)
+# 2. Analyzes posts for React jobs
+# 3. Returns results quickly
+
+###
+
+###############################################################################
+### Example 4: Using GPT-4o Mini (Cost-Efficient)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Get the latest 10 posts and tell me their topics",
+  "model": "gpt-4o-mini"
+}
+
+# Expected behavior:
+# 1. Uses GPT-4o Mini (cheaper than GPT-4o)
+# 2. Calls getLatestPosts(limit=10)
+# 3. Summarizes topics
+
+###
+
+###############################################################################
+### Example 5: Model Comparison - Same Request, Different Models
+###############################################################################
+
+### 5A. GPT-4o (Most Powerful)
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find NestJS jobs, generate cover letters for top 3, don't send emails",
+  "model": "gpt-4o"
+}
+
+###
+
+### 5B. GPT-4o Mini (Balanced)
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find NestJS jobs, generate cover letters for top 3, don't send emails",
+  "model": "gpt-4o-mini"
+}
+
+###
+
+### 5C. Gemini 2.5 Pro (Google's Best)
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find NestJS jobs, generate cover letters for top 3, don't send emails",
+  "model": "gemini-2.5-pro"
+}
+
+###
+
+### 5D. Gemini Flash (Fastest & Cheapest)
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find NestJS jobs, generate cover letters for top 3, don't send emails",
+  "model": "gemini-2.5-flash"
+}
+
+# Compare:
+# - Speed: Flash > Mini > Pro > GPT-4o
+# - Cost: Flash < Mini < Pro < GPT-4o
+# - Quality: GPT-4o ≥ Pro > Mini ≥ Flash
+
+###
+
+###############################################################################
+### Example 2: Complex Request (FULL PIPELINE)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find all job posts related to NestJS, TypeScript, and PostgreSQL. Generate cover letters for the top 3 matches and show me the results (don't send emails yet)"
+}
+
+# Expected behavior:
+# 1. GPT-4 calls getLatestPosts()
+# 2. GPT-4 calls analyzeJobPost() for each with keywords ["NestJS", "TypeScript", "PostgreSQL"]
+# 3. GPT-4 sorts by match count
+# 4. GPT-4 calls generateCoverLetter() for top 3
+# 5. GPT-4 returns the 3 cover letters
+# 6. GPT-4 marks posts as processed
+
+###
+
+###############################################################################
+### Example 3: Send Applications (PRODUCTION - will send real emails!)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find all unprocessed job posts matching my skills (Node.js, NestJS, React, TypeScript, AWS). For posts that have email addresses, generate professional cover letters and send applications. My name is John Doe."
+}
+
+# Expected behavior:
+# 1. GPT-4 calls getLatestPosts(unprocessedOnly=true)
+# 2. GPT-4 calls analyzeJobPost() for each with specified keywords
+# 3. For qualified posts with emails:
+#    - GPT-4 calls generateCoverLetter(applicantName="John Doe", skills=[...])
+#    - GPT-4 calls sendApplicationEmail()
+# 4. GPT-4 marks all posts as processed (wasApplied=true for sent emails)
+# 5. GPT-4 returns: "Successfully sent 8 applications to job posts matching your skills"
+
+###
+
+###############################################################################
+### Example 4: Custom Workflow - Multi-Step
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "First, get 10 unprocessed posts. Then analyze which ones are about DevOps or Cloud Engineering. For the qualified ones, generate enthusiastic cover letters highlighting skills in Docker, Kubernetes, and AWS. Finally, tell me the total count but don't send emails."
+}
+
+# Expected behavior:
+# GPT-4 autonomously chains the tools in the right order:
+# 1. getLatestPosts(limit=10, unprocessedOnly=true)
+# 2. analyzeJobPost() with keywords ["DevOps", "Cloud Engineering"]
+# 3. generateCoverLetter(tone="enthusiastic", skills=["Docker", "Kubernetes", "AWS"])
+# 4. Returns summary without calling sendApplicationEmail
+# 5. Marks posts as processed
+
+###
+
+###############################################################################
+### Example 5: Simple Statistics Query
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "How many posts in the database contain the keyword 'remote'?"
+}
+
+# Expected behavior:
+# 1. GPT-4 calls getLatestPosts(keyword="remote", unprocessedOnly=false)
+# 2. GPT-4 returns: "There are 23 posts containing the keyword 'remote'"
+
+###
+
+###############################################################################
+### Example 6: Error Handling Test
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Analyze post with ID '00000000-0000-0000-0000-000000000000' and tell me if it's a job post"
+}
+
+# Expected behavior:
+# 1. GPT-4 calls analyzeJobPost(postId="00000000...")
+# 2. Tool returns error: "Post not found"
+# 3. GPT-4 adapts and responds: "Unable to analyze the post because it doesn't exist in the database"
+
+###
+
+###############################################################################
+### Example 7: Conversational Request
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "I'm looking for a backend developer job. Can you help me find relevant posts and apply to them? My skills are: NestJS, TypeScript, PostgreSQL, Docker, and AWS. My name is Jane Smith."
+}
+
+# Expected behavior:
+# GPT-4 understands the conversational request and:
+# 1. Extracts keywords: ["backend", "NestJS", "TypeScript", "PostgreSQL", "Docker", "AWS"]
+# 2. Extracts applicant info: name = "Jane Smith"
+# 3. Calls getLatestPosts()
+# 4. Calls analyzeJobPost() with extracted keywords
+# 5. For matches, calls generateCoverLetter(applicantName="Jane Smith", skills=[...])
+# 6. Calls sendApplicationEmail() if emails are available
+# 7. Returns friendly summary: "I found 5 backend developer positions and sent applications on your behalf!"
+
+###
+
+###############################################################################
+### Example 8: DRY RUN - Full Pipeline Test
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Test the full job hunting pipeline: analyze all posts, generate cover letters for React jobs, and simulate sending emails (but don't actually send them). My name is Test User and my skills are React, TypeScript, Node.js."
+}
+
+# Expected behavior:
+# 1. GPT-4 calls getLatestPosts()
+# 2. GPT-4 calls analyzeJobPost() for each with keyword ["React"]
+# 3. GPT-4 calls generateCoverLetter() for matches
+# 4. GPT-4 does NOT call sendApplicationEmail (understood "simulate" means dry run)
+# 5. GPT-4 marks posts as processed
+# 6. Returns: "Simulated sending 12 applications for React positions"
+
+###
+
+###############################################################################
+### 🆕 NEW: GROQ MODELS - Ultra-Fast Inference (5-20x Faster!)
+###############################################################################
+
+###############################################################################
+### Example 9A: Groq Llama 3.3 Versatile (⚡ Recommended for Speed)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find all Node.js and React jobs from unprocessed posts and tell me the count",
+  "model": "llama-3.3-70b-versatile"
+}
+
+# Expected behavior:
+# 1. Uses Groq Llama 3.3 70B Versatile (ultra-fast LPU inference)
+# 2. Response time: ~5-10s (vs ~30-60s for GPT-4o)
+# 3. Full function calling support
+# 4. Quality comparable to GPT-4o Mini
+# 5. Free tier available!
+
+# Why choose Groq?
+# ✅ 5-10x faster than GPT-4
+# ✅ Full tool calling support
+# ✅ Free tier (generous limits)
+# ✅ Great for real-time automation
+
+###
+
+###############################################################################
+### Example 9B: Groq Llama 3.3 SpecDec (⚡⚡ Maximum Speed)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "How many posts mention TypeScript?",
+  "model": "llama-3.3-70b-specdec"
+}
+
+# Expected behavior:
+# 1. Uses Groq Llama 3.3 70B with Speculative Decoding
+# 2. Response time: ~2-5s (up to 20x faster than traditional models!)
+# 3. Best for simple queries and rapid iteration
+# 4. Full function calling support
+
+# When to use SpecDec?
+# ✅ Maximum speed requirements
+# ✅ Simple queries
+# ✅ Batch processing
+# ✅ Development/testing (fast feedback loop)
+
+###
+
+###############################################################################
+### Example 10: Speed Comparison - Same Request, Different Models
+###############################################################################
+
+### 10A. GPT-4o (Slowest, Highest Quality)
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Analyze 5 unprocessed posts for React jobs and tell me which ones are qualified",
+  "model": "gpt-4o"
+}
+# Expected time: ~30-45s
+# Cost: ~$0.10-0.15
+
+###
+
+### 10B. GPT-4o Mini (Balanced)
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Analyze 5 unprocessed posts for React jobs and tell me which ones are qualified",
+  "model": "gpt-4o-mini"
+}
+# Expected time: ~15-25s
+# Cost: ~$0.03-0.05
+
+###
+
+### 10C. Groq Llama 3.3 Versatile (Fast & Cost-Effective) ⭐ RECOMMENDED
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Analyze 5 unprocessed posts for React jobs and tell me which ones are qualified",
+  "model": "llama-3.3-70b-versatile"
+}
+# Expected time: ~5-8s ⚡ (5x faster!)
+# Cost: Free tier / ~$0.01
+# Quality: Similar to GPT-4o Mini
+
+###
+
+### 10D. Groq Llama 3.3 SpecDec (Maximum Speed) 🚀
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Analyze 5 unprocessed posts for React jobs and tell me which ones are qualified",
+  "model": "llama-3.3-70b-specdec"
+}
+# Expected time: ~2-4s ⚡⚡ (10-20x faster!)
+# Cost: Free tier / ~$0.01
+
+###
+
+###############################################################################
+### Example 11: Complex Automation with Groq (Production Use Case)
+###############################################################################
+
+POST {{baseUrl}}/agents/autonomous
+Content-Type: {{contentType}}
+
+{
+  "request": "Find all NestJS jobs from unprocessed posts, analyze them, generate cover letters for the top 3 matches, and show me the results (don't send emails yet). My name is Alex Chen and my skills are NestJS, TypeScript, PostgreSQL, Docker, AWS.",
+  "model": "llama-3.3-70b-versatile"
+}
+
+# Expected behavior:
+# 1. Groq processes the entire workflow in ~10-15s (vs ~60-90s for GPT-4o)
+# 2. Calls getLatestPosts(unprocessedOnly=true)
+# 3. Calls analyzeJobPost() for each with keywords
+# 4. Sorts by match score
+# 5. Calls generateCoverLetter() for top 3
+# 6. Returns cover letters
+# 7. Marks posts as processed
+
+# Production benefits:
+# ✅ Real-time automation (users don't wait)
+# ✅ Lower costs (free tier or very affordable)
+# ✅ High throughput (process more jobs per minute)
+# ✅ Better user experience (instant feedback)
+
+###
+
+###############################################################################
+### 📊 Model Selection Guide
+###############################################################################
+
+# Choose your model based on requirements:
+
+# 🏆 BEST FOR SPEED: llama-3.3-70b-specdec
+#    - Response time: 2-5s
+#    - Use for: Simple queries, batch processing, development
+
+# ⚡ BEST BALANCE: llama-3.3-70b-versatile (RECOMMENDED)
+#    - Response time: 5-10s
+#    - Use for: Production automation, real-time apps
+#    - Quality: Similar to GPT-4o Mini
+#    - Cost: Free tier available
+
+# 💰 MOST COST-EFFECTIVE: llama-3.3-70b-versatile
+#    - Free tier with generous limits
+#    - Great for startups and side projects
+
+# 🎯 HIGHEST QUALITY: gpt-4o
+#    - Response time: 25-45s
+#    - Use for: Critical tasks requiring best accuracy
+#    - Cost: ~$0.10-0.20 per request
+
+# 📝 LARGE CONTEXT: gemini-2.5-pro
+#    - 2M token context window
+#    - Use for: Analyzing many posts at once
+#    - Note: Tool calling coming soon
+
+###

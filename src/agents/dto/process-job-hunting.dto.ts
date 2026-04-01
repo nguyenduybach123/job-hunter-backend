@@ -91,3 +91,66 @@ export class ExecuteToolDto {
   @IsNotEmpty()
   args: any;
 }
+
+/**
+ * DTO for autonomous agent request
+ */
+export class AutonomousAgentRequestDto {
+  @ApiProperty({
+    example: 'Find all job posts related to Node.js and NestJS, then send applications to those that match my skills',
+    description: 'Natural language request for the autonomous agent',
+  })
+  @IsNotEmpty()
+  @IsString()
+  request: string;
+
+  @ApiPropertyOptional({
+    example: 'gpt-4o',
+    description: 'LLM model to use',
+    enum: ['gpt-4o', 'gpt-4o-mini', 'gemini-2.5-pro', 'gemini-2.5-flash'],
+  })
+  @IsOptional()
+  @IsString()
+  model?: 'gpt-4o' | 'gpt-4o-mini' | 'gemini-2.5-pro' | 'gemini-2.5-flash';
+}
+
+/**
+ * Response DTO for autonomous agent
+ */
+export class AutonomousAgentResponseDto {
+  @ApiProperty({ example: true, description: 'Whether the agent completed successfully' })
+  success: boolean;
+
+  @ApiProperty({
+    example: 'Successfully processed 10 posts and sent 5 applications',
+    description: 'Final result from the agent',
+  })
+  result: string;
+
+  @ApiProperty({
+    example: 'gpt-4o',
+    description: 'Which model was used',
+  })
+  modelUsed: string;
+
+  @ApiProperty({
+    example: 'openai',
+    description: 'Provider used (openai or google)',
+  })
+  provider: string;
+
+  @ApiProperty({
+    description: 'History of all tool calls made by the agent',
+    example: [
+      { tool: 'getLatestPosts', args: { limit: 20 }, result: { total: 10 } },
+      { tool: 'analyzeJobPost', args: { postId: 'uuid' }, result: { isQualified: true } },
+    ],
+  })
+  toolCallsHistory: Array<{ tool: string; args: any; result: any }>;
+
+  @ApiProperty({
+    example: 5,
+    description: 'Number of iterations the agent took',
+  })
+  iterations: number;
+}

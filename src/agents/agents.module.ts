@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AgentsController } from './agents.controller';
 import { AgentsService } from './agents.service';
+import { AutonomousAgentService } from './agents.service.autonomous';
 import { EmailModule } from '../email/email.module';
 import { PostsModule } from '../posts/posts.module';
 
@@ -17,8 +18,11 @@ import { PostsModule } from '../posts/posts.module';
     PostsModule, // For querying posts
   ],
   controllers: [AgentsController],
-  providers: [AgentsService],
-  exports: [AgentsService], // Export for use in other modules
+  providers: [
+    AgentsService, // Original hard-coded workflow
+    AutonomousAgentService, // 🚀 NEW: GPT-4 orchestrator
+  ],
+  exports: [AgentsService, AutonomousAgentService], // Export for use in other modules
 })
 export class AgentsModule {}
 
