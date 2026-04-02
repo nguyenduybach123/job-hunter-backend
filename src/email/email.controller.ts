@@ -2,20 +2,21 @@ import {
   Body,
   Controller,
   Post,
+  Get,
+  Put,
+  Param,
+  Query,
   HttpCode,
   HttpStatus,
   HttpException,
   Logger,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBody, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { EmailService } from './email.service';
 import { SendEmailDto } from './dto/send-email.dto';
 
-/**
- * Controller handling email-related endpoints
- */
 @ApiTags('Emails')
-@Controller('email')
+@Controller('api/email')
 export class EmailController {
   private readonly logger = new Logger(EmailController.name);
 
@@ -23,8 +24,6 @@ export class EmailController {
 
   /**
    * Send a single email
-   * @param dto - Email data containing recipient, subject, and content
-   * @returns Success message
    */
   @Post('send')
   @HttpCode(HttpStatus.OK)
@@ -36,9 +35,7 @@ export class EmailController {
     try {
       this.logger.log(`Received request to send email to ${dto.to}`);
       await this.emailService.sendEmail(dto);
-      return {
-        message: 'Email sent successfully',
-      };
+      return { message: 'Email sent successfully' };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       this.logger.error(`Failed to send email: ${errorMessage}`);
@@ -55,13 +52,21 @@ export class EmailController {
 
   /**
    * Send multiple emails in bulk
-   * @param body - Object containing array of email DTOs
-   * @returns Object with success and failed counts
    */
   @Post('send-bulk')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send bulk emails' })
-  @ApiBody({ schema: { type: 'object', properties: { emails: { type: 'array', items: { $ref: '#/components/schemas/SendEmailDto' } } } } })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        emails: {
+          type: 'array',
+          items: { $ref: '#/components/schemas/SendEmailDto' },
+        },
+      },
+    },
+  })
   @ApiResponse({ status: 200, description: 'Return success/failed count' })
   async sendBulkEmails(
     @Body() body: { emails: SendEmailDto[] },
@@ -95,10 +100,7 @@ export class EmailController {
         message: `Bulk email processing completed. Success: ${result.success}, Failed: ${result.failed}`,
       };
     } catch (error) {
-      // If it's already an HttpException, re-throw it
-      if (error instanceof HttpException) {
-        throw error;
-      }
+      if (error instanceof HttpException) throw error;
 
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       this.logger.error(`Failed to send bulk emails: ${errorMessage}`);
@@ -108,6 +110,104 @@ export class EmailController {
           message: 'Failed to send bulk emails',
           error: errorMessage,
         },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  // =====================================================
+  // Email Draft Endpoints (MVP)
+  // =====================================================
+
+  /**
+   * Get all email drafts
+   */
+  @Get('drafts')
+  @ApiOperation({ summary: 'Get all email drafts' })
+  @ApiQuery({ name: 'cvId', required: false, description: 'Filter by CV ID' })
+  async getDrafts(@Query('cvId') cvId?: string) {
+    try {
+      const drafts = await this.emailService.getDrafts(cvId);
+      return { data: drafts };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      throw new HttpException(
+        { message: 'Failed to fetch drafts', error: msg },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get a single draft
+   */
+  @Get('drafts/:draftId')
+  @ApiOperation({ summary: 'Get a single email draft' })
+  async getDraft(@Param('draftId') draftId: string) {
+    try {
+      const draft = await this.emailService.getDraftById(draftId);
+      if (!draft) {
+        throw new HttpException('Draft not found', HttpStatus.NOT_FOUND);
+      }
+      return { data: draft };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      throw new HttpException(
+        { message: 'Failed to fetch draft', error: msg },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Update a draft's content
+   */
+  @Put('drafts/:draftId')
+  @ApiOperation({ summary: 'Update email draft content' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        content: { type: 'string' },
+        subject: { type: 'string' },
+      },
+      required: ['content'],
+    },
+  })
+  async updateDraft(
+    @Param('draftId') draftId: string,
+    @Body() body: { content: string; subject?: string },
+  ) {
+    try {
+      const draft = await this.emailService.updateDraft(draftId, body.content, body.subject);
+      return { message: 'Draft updated', data: draft };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      throw new HttpException(
+        { message: 'Failed to update draft', error: msg },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Approve and send a draft email
+   */
+  @Post('approve/:draftId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Approve and send a draft email' })
+  @ApiResponse({ status: 200, description: 'Email approved and sent' })
+  async approveDraft(@Param('draftId') draftId: string) {
+    try {
+      this.logger.log(`Approving draft ${draftId}`);
+      const result = await this.emailService.approveDraft(draftId);
+      return result;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`Failed to approve draft: ${msg}`);
+      throw new HttpException(
+        { message: 'Failed to approve draft', error: msg },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }

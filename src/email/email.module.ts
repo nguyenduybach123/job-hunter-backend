@@ -4,13 +4,12 @@ import { EmailController } from './email.controller';
 import { EmailService } from './email.service';
 
 /**
- * Email module providing email sending capabilities
- * Uses nodemailer with Gmail SMTP
+ * Email module providing email sending capabilities and draft management
  */
 @Module({
   imports: [ConfigModule],
   controllers: [EmailController],
   providers: [EmailService],
-  exports: [EmailService], // Export service for use in other modules
+  exports: [EmailService],
 })
 export class EmailModule {}

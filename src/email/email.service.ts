@@ -3,16 +3,20 @@ import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
 import { SendEmailDto } from './dto/send-email.dto';
+import { PrismaService } from '../prisma/prisma.service';
 
 /**
- * Service responsible for sending emails using nodemailer
+ * Service responsible for sending emails and managing email drafts
  */
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private transporter: Transporter;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     this.initializeTransporter();
   }
 
@@ -37,7 +41,6 @@ export class EmailService {
       },
     });
 
-    // Verify transporter configuration
     this.transporter.verify((error) => {
       if (error) {
         this.logger.error(`Email transporter verification failed: ${error.message}`);
@@ -49,8 +52,6 @@ export class EmailService {
 
   /**
    * Send a single email
-   * @param dto - Email data transfer object containing to, subject, and content
-   * @throws Error if email sending fails
    */
   async sendEmail(dto: SendEmailDto): Promise<void> {
     const { to, subject, content } = dto;
@@ -82,8 +83,6 @@ export class EmailService {
 
   /**
    * Send multiple emails sequentially with a delay between each
-   * @param emails - Array of email DTOs to send
-   * @returns Object containing success and failed counts
    */
   async sendBulkEmails(
     emails: SendEmailDto[],
@@ -108,10 +107,8 @@ export class EmailService {
         this.logger.warn(
           `Bulk email progress: ${i + 1}/${emails.length} - Failed: ${errorMessage}`,
         );
-        // Continue processing remaining emails even if one fails
       }
 
-      // Add delay between emails (except after the last email)
       if (i < emails.length - 1) {
         this.logger.debug('Waiting 2 seconds before sending next email...');
         await this.delay(2000);
@@ -122,16 +119,126 @@ export class EmailService {
       `Bulk email send completed - Success: ${successCount}, Failed: ${failedCount}`,
     );
 
-    return {
-      success: successCount,
-      failed: failedCount,
-    };
+    return { success: successCount, failed: failedCount };
+  }
+
+  // =====================================================
+  // Email Draft Management (MVP - Human-in-the-Loop)
+  // =====================================================
+
+  /**
+   * Get all email drafts, optionally filtered by CV id
+   */
+  async getDrafts(cvId?: string) {
+    const where = cvId ? { cvId } : {};
+    return this.prisma.emailDraft.findMany({
+      where,
+      include: {
+        jobPost: {
+          select: {
+            id: true,
+            title: true,
+            company: true,
+            location: true,
+            salary: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   /**
-   * Utility function to create a delay
-   * @param ms - Milliseconds to delay
+   * Get a single draft by ID
    */
+  async getDraftById(draftId: string) {
+    return this.prisma.emailDraft.findUnique({
+      where: { id: draftId },
+      include: {
+        jobPost: {
+          select: {
+            id: true,
+            title: true,
+            company: true,
+            location: true,
+            salary: true,
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Update draft email content
+   */
+  async updateDraft(draftId: string, content: string, subject?: string) {
+    const updateData: Record<string, string> = { content };
+    if (subject) updateData.subject = subject;
+
+    return this.prisma.emailDraft.update({
+      where: { id: draftId },
+      data: updateData,
+    });
+  }
+
+  /**
+   * Approve and send a draft email
+   * State flow: DRAFT → APPROVED → SENT (or FAILED)
+   */
+  async approveDraft(draftId: string): Promise<{
+    success: boolean;
+    message: string;
+  }> {
+    const draft = await this.prisma.emailDraft.findUnique({
+      where: { id: draftId },
+      include: { jobPost: true },
+    });
+
+    if (!draft) {
+      throw new Error('Draft not found');
+    }
+
+    if (draft.state !== 'DRAFT') {
+      throw new Error(`Cannot approve draft in state: ${draft.state}`);
+    }
+
+    // Step 1: Mark as APPROVED
+    await this.prisma.emailDraft.update({
+      where: { id: draftId },
+      data: { state: 'APPROVED' },
+    });
+
+    this.logger.log(`Draft ${draftId} approved, sending email...`);
+
+    try {
+      // Step 2: Send the email
+      await this.sendEmail({
+        to: draft.toEmail,
+        subject: draft.subject,
+        content: draft.content,
+      });
+
+      // Step 3: Mark as SENT
+      await this.prisma.emailDraft.update({
+        where: { id: draftId },
+        data: { state: 'SENT' },
+      });
+
+      this.logger.log(`Draft ${draftId} sent successfully`);
+      return { success: true, message: 'Email sent successfully' };
+    } catch (error) {
+      // Mark as FAILED
+      await this.prisma.emailDraft.update({
+        where: { id: draftId },
+        data: { state: 'FAILED' },
+      });
+
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`Draft ${draftId} send failed: ${msg}`);
+      return { success: false, message: `Failed to send email: ${msg}` };
+    }
+  }
+
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }

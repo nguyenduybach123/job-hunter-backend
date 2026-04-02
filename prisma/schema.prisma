@@ -1,16 +1,19 @@
-// Prisma Schema for Post Management System
-// Database: PostgreSQL (Supabase)
+// Prisma Schema for Job Hunter MVP
+// Database: PostgreSQL (Supabase) with pgvector
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
 }
 
+// === Existing Model ===
 model Post {
   id        String   @id @default(uuid())
   content   String   @db.Text
@@ -27,4 +30,75 @@ model Post {
   @@index([isJob])
   @@index([createdAt])
   @@map("posts")
+}
+
+// === MVP Models ===
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  cvs       CV[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model CV {
+  id          String                      @id @default(uuid())
+  userId      String
+  user        User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName    String
+  rawText     String                      @db.Text
+  skills      String[]
+  experience  String                      @db.Text
+  education   String                      @db.Text
+  desiredRole String?
+  embedding   Unsupported("vector(3072)")?
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  @@map("cvs")
+}
+
+model JobPost {
+  id           String                      @id @default(uuid())
+  title        String
+  company      String
+  location     String?
+  salary       String?
+  requirements String                      @db.Text
+  description  String                      @db.Text
+  contactEmail String?
+  source       String?                     @default("mock")
+  embedding    Unsupported("vector(3072)")?
+  emailDrafts  EmailDraft[]
+  createdAt    DateTime                    @default(now())
+  updatedAt    DateTime                    @updatedAt
+
+  @@map("job_posts")
+}
+
+model EmailDraft {
+  id         String          @id @default(uuid())
+  jobPostId  String
+  jobPost    JobPost         @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  cvId       String
+  toEmail    String
+  subject    String
+  content    String          @db.Text
+  matchScore Float?
+  state      EmailDraftState @default(DRAFT)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@map("email_drafts")
+}
+
+enum EmailDraftState {
+  DRAFT
+  APPROVED
+  SENT
+  FAILED
 }
