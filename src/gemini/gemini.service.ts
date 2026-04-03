@@ -6,7 +6,7 @@ import { GoogleGenAI } from '@google/genai';
 export class GeminiService {
   private readonly logger = new Logger(GeminiService.name);
   private readonly genai: GoogleGenAI;
-  private readonly modelName = 'gemini-2.0-flash';
+  private readonly modelName = 'gemini-2.0-flash-lite';
   private readonly embeddingModel = 'gemini-embedding-001';
 
   constructor(private readonly configService: ConfigService) {

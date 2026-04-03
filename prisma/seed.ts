@@ -165,18 +165,35 @@ async function main() {
     console.log('ℹ️  pgvector extension may already exist, continuing...');
   }
 
-  // Create default user
+  // Create demo user with FIXED id to match frontend DEMO_USER_ID = 'demo-user-id'
+  // Guard: if another user exists with same email but different id, delete it first
+  const existingByEmail = await prisma.user.findUnique({ where: { email: 'demo@jobhunter.com' } });
+  if (existingByEmail && existingByEmail.id !== 'demo-user-id') {
+    console.log(`⚠️  Existing user found with different id (${existingByEmail.id}), removing...`);
+    await prisma.user.delete({ where: { id: existingByEmail.id } });
+  }
+
   const user = await prisma.user.upsert({
-    where: { email: 'demo@jobhunter.com' },
-    update: {},
+    where: { id: 'demo-user-id' },
+    update: { name: 'Demo User', email: 'demo@jobhunter.com' },
     create: {
+      id: 'demo-user-id',
       name: 'Demo User',
       email: 'demo@jobhunter.com',
     },
   });
-  console.log(`✅ Default user created: ${user.id} (${user.email})`);
+  console.log(`✅ Demo user ready: id=${user.id} (${user.email})`);
 
-  // Seed job posts
+  // Seed job posts — skip if already seeded to avoid duplicates
+  const existingJobCount = await prisma.jobPost.count();
+  if (existingJobCount >= mockJobs.length) {
+    console.log(`\nℹ️  DB already has ${existingJobCount} job posts — skipping job seed.`);
+    console.log('\n🎉 Seed completed!');
+    console.log(`   - User: ${user.email} (ID: ${user.id})`);
+    console.log(`   - Jobs: ${existingJobCount} posts already in DB`);
+    return;
+  }
+
   console.log(`\n📋 Seeding ${mockJobs.length} job posts...`);
 
   for (let i = 0; i < mockJobs.length; i++) {

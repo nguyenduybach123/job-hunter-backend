@@ -22,8 +22,10 @@ export class CvService {
     // Step 1: Extract text from PDF
     this.logger.log('Step 1: Extracting text from PDF...');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const pdfParse = require('pdf-parse');
-    const pdfData = await pdfParse(file.buffer);
+    const { PDFParse } = require('pdf-parse');
+    const parser = new PDFParse({ data: new Uint8Array(file.buffer) });
+    const pdfData = await parser.getText();
+    await parser.destroy();
     const rawText = pdfData.text;
 
     if (!rawText || rawText.trim().length === 0) {

@@ -77,7 +77,7 @@ Always respond in Vietnamese. Be helpful and professional.`;
       const cvRef = latestCv;
 
       const result = await generateText({
-        model: googleAI('gemini-2.0-flash'),
+        model: googleAI('gemini-2.0-flash-lite'),
         system: systemPrompt,
         messages: messages.map((m) => ({
           role: m.role as 'user' | 'assistant',

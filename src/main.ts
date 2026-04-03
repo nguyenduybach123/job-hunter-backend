@@ -11,9 +11,9 @@ async function bootstrap() {
   // Enable global validation pipes for class-validator
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true, // Strip properties that don't have decorators
-      forbidNonWhitelisted: true, // Throw error if non-whitelisted properties are present
-      transform: true, // Automatically transform payloads to DTO instances
+      whitelist: true,
+      forbidNonWhitelisted: false, // Allow extra fields to avoid rejecting frontend requests
+      transform: true,
     }),
   );
 
