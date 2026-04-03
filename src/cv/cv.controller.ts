@@ -14,6 +14,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { CvService } from './cv.service';
 import { UploadCvDto } from './dto/upload-cv.dto';
+import { QuickInputCvDto } from './dto/quick-input-cv.dto';
 
 @ApiTags('CV')
 @Controller('api/cv')
@@ -69,6 +70,34 @@ export class CvController {
       this.logger.error(`CV upload failed: ${msg}`);
       throw new HttpException(
         { message: 'Failed to process CV', error: msg },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Post('upload-json')
+  @ApiOperation({ summary: 'Quick input CV data (no PDF, no AI extract needed)' })
+  @ApiResponse({ status: 201, description: 'CV data saved successfully' })
+  async quickInputCv(@Body() dto: QuickInputCvDto) {
+    try {
+      this.logger.log(`Received quick input CV for user ${dto.userId}`);
+      const result = await this.cvService.quickInputAndSave({
+        userId: dto.userId,
+        desiredRole: dto.desiredRole,
+        yearsOfExperience: dto.yearsOfExperience,
+        skills: dto.skills,
+        education: dto.education,
+        summary: dto.summary,
+      });
+      return {
+        message: 'CV data saved successfully',
+        data: result,
+      };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`Quick input CV failed: ${msg}`);
+      throw new HttpException(
+        { message: 'Failed to save CV data', error: msg },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }

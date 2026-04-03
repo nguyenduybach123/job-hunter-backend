@@ -66,7 +66,13 @@ When the user asks you to find jobs:
 2. Present the results to the user
 3. Ask if they'd like you to draft application emails
 
-When drafting emails, use the draft_email tool for each job.
+When drafting emails, use the draft_email tool with the jobIndex (1, 2, 3, ...) corresponding to the position in the search results.
+
+IMPORTANT RULES:
+- You MUST call search_jobs BEFORE calling draft_email. Never draft without searching first.
+- draft_email uses a jobIndex number (1 = first result, 2 = second, etc.), NOT a UUID or ID string.
+- If draft_email returns an error, DO NOT retry with a different index. Inform the user about the issue instead.
+- If the user asks to draft emails for multiple jobs, call draft_email once for each job sequentially.
 
 Always respond in Vietnamese. Be helpful and professional.`;
 
@@ -76,8 +82,11 @@ Always respond in Vietnamese. Be helpful and professional.`;
       const prismaRef = this.prisma;
       const cvRef = latestCv;
 
+      // Cache search results so draft_email can resolve by index
+      let lastSearchResults: Awaited<ReturnType<typeof jobServiceRef.findMatchingJobs>> = [];
+
       const result = await generateText({
-        model: googleAI('gemini-2.0-flash-lite'),
+        model: googleAI('gemini-2.5-flash'),
         system: systemPrompt,
         messages: messages.map((m) => ({
           role: m.role as 'user' | 'assistant',
@@ -92,85 +101,108 @@ Always respond in Vietnamese. Be helpful and professional.`;
             execute: async ({ limit }: { limit?: number }) => {
               sendSSE({ type: 'tool_call', tool: 'search_jobs', content: 'Đang tìm kiếm công việc phù hợp...' });
               const jobs = await jobServiceRef.findMatchingJobs(userId, limit || 5);
+              lastSearchResults = jobs; // Cache for draft_email
               sendSSE({
                 type: 'tool_result',
                 tool: 'search_jobs',
                 content: `Tìm thấy ${jobs.length} công việc phù hợp`,
                 data: jobs,
               });
-              return jobs;
+              // Return simplified list with index for the AI to reference
+              return jobs.map((job, idx) => ({
+                index: idx + 1,
+                title: job.title,
+                company: job.company,
+                location: job.location,
+                matchPercentage: job.matchPercentage,
+              }));
             },
           },
           draft_email: {
-            description: 'Draft a personalized application email for a specific job posting.',
+            description: 'Draft a personalized application email for a specific job posting. Use the jobIndex from search_jobs results (1 = first result, 2 = second, etc.). You MUST call search_jobs first before using this tool.',
             inputSchema: zodSchema(z.object({
-              jobPostId: z.string().describe('The ID of the job post to apply to'),
+              jobIndex: z.number().min(1).max(10).describe('The index of the job from search results (1 = first result, 2 = second, etc.)'),
               customNote: z.string().optional().describe('Any custom note from the user to include'),
             })),
-            execute: async ({ jobPostId, customNote }: { jobPostId: string; customNote?: string }) => {
-              sendSSE({ type: 'tool_call', tool: 'draft_email', content: 'Đang soạn email ứng tuyển...' });
-
-              const job = await jobServiceRef.getJobById(jobPostId);
-              if (!job) throw new Error('Job not found');
-
-              const emailDraft = await geminiServiceRef.draftApplicationEmail(
-                {
-                  skills: cvRef.skills,
-                  experience: cvRef.experience,
-                  desiredRole: cvRef.desiredRole || '',
-                },
-                {
-                  title: job.title,
-                  company: job.company,
-                  requirements: job.requirements,
-                },
-              );
-
-              let matchScore = 0;
-              try {
-                const matchResult = await jobServiceRef.findMatchingJobs(userId, 20);
-                const match = matchResult.find((m) => m.id === jobPostId);
-                matchScore = match?.matchPercentage || 0;
-              } catch {
-                // ignore
+            execute: async ({ jobIndex, customNote }: { jobIndex: number; customNote?: string }) => {
+              // Validate: must have search results first
+              if (lastSearchResults.length === 0) {
+                return { error: 'Chưa có kết quả tìm kiếm. Hãy gọi search_jobs trước khi soạn email.' };
               }
 
-              const draft = await prismaRef.emailDraft.create({
-                data: {
-                  jobPostId,
-                  cvId: cvRef.id,
-                  toEmail: job.contactEmail || 'hr@company.com',
-                  subject: emailDraft.subject,
-                  content: customNote
-                    ? `${emailDraft.content}\n\nP.S. ${customNote}`
-                    : emailDraft.content,
-                  matchScore,
-                  state: 'DRAFT',
-                },
-              });
+              if (jobIndex < 1 || jobIndex > lastSearchResults.length) {
+                return { error: `Chỉ số không hợp lệ. Chọn từ 1 đến ${lastSearchResults.length}.` };
+              }
 
-              sendSSE({
-                type: 'tool_result',
-                tool: 'draft_email',
-                content: `Email nháp đã được tạo cho vị trí ${job.title} tại ${job.company}`,
-                data: {
+              const cachedJob = lastSearchResults[jobIndex - 1];
+              sendSSE({ type: 'tool_call', tool: 'draft_email', content: `Đang soạn email ứng tuyển cho ${cachedJob.title} @ ${cachedJob.company}...` });
+
+              try {
+                // Fetch full job details using the real ID from cached results
+                const job = await jobServiceRef.getJobById(cachedJob.id);
+                if (!job) {
+                  return { error: `Công việc "${cachedJob.title}" không còn tồn tại trong hệ thống.` };
+                }
+
+                const emailDraft = await geminiServiceRef.draftApplicationEmail(
+                  {
+                    skills: cvRef.skills || [],
+                    experience: cvRef.experience || '',
+                    desiredRole: cvRef.desiredRole || '',
+                  },
+                  {
+                    title: job.title,
+                    company: job.company,
+                    requirements: job.requirements,
+                  },
+                );
+
+                // Use matchScore from cached search results (no redundant vector search)
+                const matchScore = cachedJob.matchPercentage || 0;
+
+                const draft = await prismaRef.emailDraft.create({
+                  data: {
+                    jobPostId: cachedJob.id,
+                    cvId: cvRef.id,
+                    toEmail: job.contactEmail || 'hr@company.com',
+                    subject: emailDraft.subject,
+                    content: customNote
+                      ? `${emailDraft.content}\n\nP.S. ${customNote}`
+                      : emailDraft.content,
+                    matchScore,
+                    state: 'DRAFT',
+                  },
+                });
+
+                sendSSE({
+                  type: 'tool_result',
+                  tool: 'draft_email',
+                  content: `Email nháp đã được tạo cho vị trí ${job.title} tại ${job.company}`,
+                  data: {
+                    draftId: draft.id,
+                    subject: emailDraft.subject,
+                    company: job.company,
+                    jobTitle: job.title,
+                    matchScore,
+                  },
+                });
+
+                return {
                   draftId: draft.id,
                   subject: emailDraft.subject,
                   company: job.company,
                   jobTitle: job.title,
                   matchScore,
-                },
-              });
-
-              return {
-                draftId: draft.id,
-                subject: emailDraft.subject,
-                preview: emailDraft.content.substring(0, 200) + '...',
-              };
+                  preview: emailDraft.content.substring(0, 200) + '...',
+                };
+              } catch (error: any) {
+                this.logger.error(`Error in draft_email tool: ${error.message}`);
+                return { error: `Đã xảy ra lỗi hệ thống khi soạn email: ${error.message}` };
+              }
             },
           },
         },
-        stopWhen: stepCountIs(5),
+        stopWhen: stepCountIs(3),
       });
 
       // Send final text response

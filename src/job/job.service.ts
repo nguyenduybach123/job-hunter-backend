@@ -34,6 +34,7 @@ export class JobService {
       throw new Error('No CV found for this user. Please upload a CV first.');
     }
 
+    // Check if CV has embedding
     const cvEmbedding = await this.prisma.$queryRawUnsafe<
       Array<{ embedding: string }>
     >(`SELECT embedding::text FROM cvs WHERE id = $1`, cv.id);
@@ -41,6 +42,19 @@ export class JobService {
     if (!cvEmbedding.length || !cvEmbedding[0].embedding) {
       throw new Error('CV embedding not found. Please re-upload your CV.');
     }
+
+    // Check if any job posts have embeddings
+    const jobCount = await this.prisma.$queryRawUnsafe<
+      Array<{ count: bigint }>
+    >(`SELECT COUNT(*)::bigint as count FROM job_posts WHERE embedding IS NOT NULL`);
+
+    if (!jobCount.length || Number(jobCount[0].count) === 0) {
+      this.logger.warn('No job posts with embeddings found');
+      return [];
+    }
+
+    // Sanitize limit to a safe integer
+    const safeLimit = Math.max(1, Math.min(Math.floor(Number(limit)), 50));
 
     const matchingJobs = await this.prisma.$queryRawUnsafe<
       Array<{
@@ -51,7 +65,7 @@ export class JobService {
         salary: string | null;
         requirements: string;
         description: string;
-        contact_email: string | null;
+        contactEmail: string | null;
         similarity: number;
       }>
     >(
@@ -63,15 +77,14 @@ export class JobService {
         jp.salary,
         jp.requirements,
         jp.description,
-        jp.contact_email,
+        jp."contactEmail",
         1 - (jp.embedding <=> cv.embedding) as similarity
       FROM job_posts jp
       CROSS JOIN (SELECT embedding FROM cvs WHERE id = $1) cv
       WHERE jp.embedding IS NOT NULL
       ORDER BY jp.embedding <=> cv.embedding
-      LIMIT $2`,
+      LIMIT ${safeLimit}`,
       cv.id,
-      limit,
     );
 
     this.logger.log(`Found ${matchingJobs.length} matching jobs for user ${userId}`);
@@ -84,7 +97,7 @@ export class JobService {
       salary: job.salary,
       requirements: job.requirements,
       description: job.description,
-      contactEmail: job.contact_email,
+      contactEmail: job.contactEmail,
       similarity: Number(job.similarity),
       matchPercentage: Math.round(Number(job.similarity) * 100),
     }));

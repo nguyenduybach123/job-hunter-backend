@@ -8,11 +8,16 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBody, ApiResponse } from '@nestjs/swagger';
+import { IsArray, IsString, IsOptional } from 'class-validator';
 import type { Response } from 'express';
 import { AgentService } from './agent.service';
 
 class ChatRequestDto {
+  @IsArray()
   messages: Array<{ role: string; content: string }>;
+
+  @IsOptional()
+  @IsString()
   userId: string;
 }
 
@@ -47,7 +52,8 @@ export class AgentController {
   @ApiResponse({ status: 200, description: 'SSE stream of agent responses' })
   async chat(@Body() body: ChatRequestDto, @Res() res: Response) {
     try {
-      this.logger.log(`Agent chat request from user ${body.userId}`);
+      const userId = body.userId || 'demo-user-id';
+      this.logger.log(`Agent chat request from user ${userId}`);
 
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
@@ -55,7 +61,7 @@ export class AgentController {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.flushHeaders();
 
-      await this.agentService.runAgent(body.messages, body.userId, res);
+      await this.agentService.runAgent(body.messages, userId, res);
 
       res.end();
     } catch (error) {
