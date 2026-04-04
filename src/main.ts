@@ -5,6 +5,9 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // Set global API prefix
+  app.setGlobalPrefix('api');
+
   // Enable CORS
   app.enableCors();
 
@@ -29,6 +32,13 @@ async function bootstrap() {
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('/', app, document);
+
+
+  app.use('/swagger-json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.send(document);
+});
+
 
   await app.listen(process.env.PORT ?? 3000);
 }

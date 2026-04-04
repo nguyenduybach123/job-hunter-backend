@@ -22,7 +22,7 @@ class ChatRequestDto {
 }
 
 @ApiTags('Agent')
-@Controller('api/agent')
+@Controller('agent')
 export class AgentController {
   private readonly logger = new Logger(AgentController.name);
 

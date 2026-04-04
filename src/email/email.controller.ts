@@ -16,7 +16,7 @@ import { EmailService } from './email.service';
 import { SendEmailDto } from './dto/send-email.dto';
 
 @ApiTags('Emails')
-@Controller('api/email')
+@Controller('email')
 export class EmailController {
   private readonly logger = new Logger(EmailController.name);
 

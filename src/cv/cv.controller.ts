@@ -17,7 +17,7 @@ import { UploadCvDto } from './dto/upload-cv.dto';
 import { QuickInputCvDto } from './dto/quick-input-cv.dto';
 
 @ApiTags('CV')
-@Controller('api/cv')
+@Controller('cv')
 export class CvController {
   private readonly logger = new Logger(CvController.name);
 

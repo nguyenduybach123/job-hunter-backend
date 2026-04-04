@@ -30,20 +30,20 @@ export class GeminiService {
   }> {
     const prompt = `You are an expert CV/Resume analyzer. Extract the following information from the CV text below and return it as valid JSON only (no markdown, no code blocks).
 
-JSON format:
-{
-  "skills": ["skill1", "skill2", ...],
-  "experience": "summary of work experience",
-  "education": "summary of education",
-  "desiredRole": "the role they are looking for or most suited for"
-}
+    JSON format:
+    {
+      "skills": ["skill1", "skill2", ...],
+      "experience": "summary of work experience",
+      "education": "summary of education",
+      "desiredRole": "the role they are looking for or most suited for"
+    }
 
-CV Text:
----
-${rawText}
----
+    CV Text:
+    ---
+    ${rawText}
+    ---
 
-Return ONLY valid JSON, nothing else.`;
+    Return ONLY valid JSON, nothing else.`;
 
     try {
       const response = await this.genai.models.generateContent({
