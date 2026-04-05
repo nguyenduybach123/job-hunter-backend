@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Chat Demo</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .chat-container {
+      width: 100%;
+      max-width: 800px;
+      height: 90vh;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .chat-header h1 {
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .chat-header p {
+      font-size: 14px;
+      opacity: 0.9;
+      margin-top: 5px;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      background: #f5f7fb;
+    }
+
+    .message {
+      margin-bottom: 16px;
+      display: flex;
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user {
+      justify-content: flex-end;
+    }
+
+    .message-content {
+      max-width: 70%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      word-wrap: break-word;
+    }
+
+    .message.user .message-content {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.assistant .message-content {
+      background: white;
+      color: #333;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.status {
+      justify-content: center;
+    }
+
+    .message.status .message-content {
+      background: #e3f2fd;
+      color: #1976d2;
+      font-size: 13px;
+      font-style: italic;
+    }
+
+    .message.error .message-content {
+      background: #ffebee;
+      color: #c62828;
+    }
+
+    .input-area {
+      padding: 20px;
+      background: white;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      gap: 12px;
+    }
+
+    #userInput {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 24px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+
+    #userInput:focus {
+      border-color: #667eea;
+    }
+
+    #sendBtn {
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 24px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    #sendBtn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    #sendBtn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      padding: 12px 16px;
+    }
+
+    .typing-indicator span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #999;
+      animation: typing 1.4s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-indicator span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes typing {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-10px); }
+    }
+
+    .config-panel {
+      padding: 12px 20px;
+      background: #f9f9f9;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .config-panel label {
+      color: #666;
+    }
+
+    .config-panel input {
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+      <h1>🤖 AI Job Agent</h1>
+      <p>Trợ lý tìm việc thông minh - Powered by LLaMA 3.3</p>
+    </div>
+
+    <div class="config-panel">
+      <label>User ID:</label>
+      <input type="text" id="userId" value="demo-user" placeholder="Nhập user ID">
+      <label>API URL:</label>
+      <input type="text" id="apiUrl" value="http://localhost:3000" placeholder="API URL">
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="input-area">
+      <input 
+        type="text" 
+        id="userInput" 
+        placeholder="Nhập tin nhắn... (ví dụ: 'Tìm việc Backend Developer')"
+        autofocus
+      />
+      <button id="sendBtn">Gửi</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesDiv = document.getElementById('messages');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const userIdInput = document.getElementById('userId');
+    const apiUrlInput = document.getElementById('apiUrl');
+
+    let messages = [];
+    let isStreaming = false;
+
+    // Add message to UI
+    function addMessage(role, content, type = 'text') {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${role}`;
+      
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'message-content';
+      contentDiv.textContent = content;
+      
+      messageDiv.appendChild(contentDiv);
+      messagesDiv.appendChild(messageDiv);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    // Add typing indicator
+    function addTypingIndicator() {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'message assistant';
+      messageDiv.id = 'typing-indicator';
+      
+      const typingDiv = document.createElement('div');
+      typingDiv.className = 'typing-indicator';
+      typingDiv.innerHTML = '<span></span><span></span><span></span>';
+      
+      messageDiv.appendChild(typingDiv);
+      messagesDiv.appendChild(messageDiv);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    // Remove typing indicator
+    function removeTypingIndicator() {
+      const indicator = document.getElementById('typing-indicator');
+      if (indicator) indicator.remove();
+    }
+
+    // Send message
+    async function sendMessage() {
+      const message = userInput.value.trim();
+      if (!message || isStreaming) return;
+
+      // Add user message
+      messages.push({ role: 'user', content: message });
+      addMessage('user', message);
+      userInput.value = '';
+
+      // Disable input
+      isStreaming = true;
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Đang gửi...';
+
+      // Show typing indicator
+      addTypingIndicator();
+
+      try {
+        const apiUrl = apiUrlInput.value || 'http://localhost:3000';
+        const userId = userIdInput.value || 'demo-user';
+
+        const response = await fetch(`${apiUrl}/api/agent/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messages: messages,
+            userId: userId
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let assistantMessage = '';
+        let assistantMessageDiv = null;
+
+        removeTypingIndicator();
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value);
+          const lines = chunk.split('\n');
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try {
+                const data = JSON.parse(line.slice(6));
+                console.log('Event:', data);
+
+                if (data.type === 'status') {
+                  addMessage('status', data.content, 'status');
+                }
+                
+                if (data.type === 'tool_call') {
+                  addMessage('status', `🔧 ${data.content}`, 'status');
+                }
+
+                if (data.type === 'tool_result') {
+                  addMessage('status', `✅ ${data.content}`, 'status');
+                }
+
+                if (data.type === 'text') {
+                  assistantMessage += data.content;
+                  
+                  if (!assistantMessageDiv) {
+                    const messageDiv = document.createElement('div');
+                    messageDiv.className = 'message assistant';
+                    
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'message-content';
+                    
+                    messageDiv.appendChild(contentDiv);
+                    messagesDiv.appendChild(messageDiv);
+                    assistantMessageDiv = contentDiv;
+                  }
+                  
+                  assistantMessageDiv.textContent = assistantMessage;
+                  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                }
+
+                if (data.type === 'error') {
+                  addMessage('error', `❌ Lỗi: ${data.content}`, 'error');
+                }
+              } catch (e) {
+                console.error('Parse error:', e);
+              }
+            }
+          }
+        }
+
+        // Save assistant message
+        if (assistantMessage) {
+          messages.push({ role: 'assistant', content: assistantMessage });
+        }
+
+      } catch (error) {
+        console.error('Chat error:', error);
+        removeTypingIndicator();
+        addMessage('error', `Lỗi kết nối: ${error.message}`, 'error');
+      } finally {
+        isStreaming = false;
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Gửi';
+        userInput.focus();
+      }
+    }
+
+    // Event listeners
+    sendBtn.addEventListener('click', sendMessage);
+    userInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // Welcome message
+    setTimeout(() => {
+      addMessage('assistant', 'Xin chào! Tôi là trợ lý AI tìm việc. Tôi có thể giúp bạn:\n\n✅ Tìm kiếm công việc phù hợp với CV\n✅ Viết email ứng tuyển chuyên nghiệp\n\nHãy bắt đầu bằng cách nói "Tìm việc cho tôi" hoặc upload CV trước ở phần quản lý!');
+    }, 500);
+  </script>
+</body>
+</html>

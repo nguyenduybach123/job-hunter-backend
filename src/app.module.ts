@@ -2,13 +2,14 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { EmailModule } from './email/email.module';
+import { EmailModule } from './modules/email/email.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { PostsModule } from './posts/posts.module';
-import { GeminiModule } from './gemini/gemini.module';
-import { CvModule } from './cv/cv.module';
-import { JobModule } from './job/job.module';
-import { AgentModule } from './agent/agent.module';
+import { LlmModule } from './integrations/llm/llm.module';
+import { McpModule } from './integrations/mcp/mcp.module';
+import { AgentModule } from './modules/agent/agent.module';
+import { CvModule } from './modules/cv/cv.module';
+import { JobModule } from './modules/job/job.module';
+import { PostsModule } from './modules/posts/posts.module';
 
 @Module({
   imports: [
@@ -17,7 +18,8 @@ import { AgentModule } from './agent/agent.module';
       envFilePath: '.env',
     }),
     PrismaModule,
-    GeminiModule,
+    LlmModule,
+    McpModule,
     EmailModule,
     PostsModule,
     CvModule,
